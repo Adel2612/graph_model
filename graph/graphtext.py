@@ -1,5 +1,19 @@
 from .graph import Graph
 import re
+import inspect
+import collections
+
+# Compatibility shim for pymorphy2 on Python 3.11+,
+# where inspect.getargspec was removed.
+if not hasattr(inspect, "getargspec"):
+    ArgSpec = collections.namedtuple("ArgSpec", "args varargs keywords defaults")
+
+    def _compat_getargspec(func):
+        fs = inspect.getfullargspec(func)
+        return ArgSpec(fs.args, fs.varargs, fs.varkw, fs.defaults)
+
+    inspect.getargspec = _compat_getargspec
+
 import pymorphy2 as pm2
 import numpy as np
 from nltk.corpus import stopwords

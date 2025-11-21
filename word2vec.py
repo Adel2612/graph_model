@@ -26,8 +26,8 @@ def test_to_vector():
     # txt = "стол небо говорить принять договор идти"
     # txt = "нужный оставаться думать сторона каждый что-то дом брать"
     fname = "./data/texts/text-17.txt"
-    f = open(fname)
-    txt = f.read()
+    with open(fname, encoding="utf-8") as f:
+        txt = f.read()
     embeddings = PreTrainedEmbeddings.from_embeddings_file('./data/model.csv',
                                                            build_index=False,
                                                            index_file="./indexes/index-model-csv.bin")
@@ -118,24 +118,26 @@ def calc_index_wiener_from_path(path):
                                                            index_file="./indexes/index-tayga-csv.bin")
     winds = []
     for fname in os.listdir(path):
-        f = open(path + fname)
-        txt = f.read()
-        wind = calc_wiener_index(txt,embeddings)
+        full = os.path.join(path, fname)
+        with open(full, encoding="utf-8") as f:
+            txt = f.read()
+        wind = calc_wiener_index(txt, embeddings)
         winds.append(wind)
-        f.close()
     return np.array(winds)
 
 def calc_index_wiener_graph_from_path(path):
-    embeddings = PreTrainedEmbeddings.from_embeddings_file('./data/model.csv',
-                                                           build_index=False,
-                                                           index_file="./indexes/index-model-csv.bin")
+    embeddings = PreTrainedEmbeddings.from_embeddings_file(
+        './data/model.csv',
+        build_index=False,
+        index_file="./indexes/index-model-csv.bin",
+    )
     winds = []
     for fname in os.listdir(path):
-        f = open(path + fname)
-        txt = f.read()
-        wind = calc_wiener_index_graph(txt,embeddings)
+        full = os.path.join(path, fname)
+        with open(full, encoding="utf-8") as f:
+            txt = f.read()
+        wind = calc_wiener_index_graph(txt, embeddings)
         winds.append(wind)
-        f.close()
     return np.array(winds)
 
 def experiment():

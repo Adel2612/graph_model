@@ -1,8 +1,13 @@
-from annoy import AnnoyIndex
-import numpy as np
-import pickle
 import math
+import pickle
+
+import numpy as np
 import pymorphy2 as pm2
+
+try:
+    from annoy import AnnoyIndex  # type: ignore
+except ImportError:
+    AnnoyIndex = None
 
 
 def add_pos(morph, word):
@@ -38,23 +43,29 @@ class PreTrainedEmbeddings(object):
         self.dim = len(word_vectors[0])
         self.index_to_word = {v: k for k, v in self.word_to_index.items()}
 
-        self.index = AnnoyIndex(len(word_vectors[0]), metric='euclidean')
+        self.index = None
         self.fname = index_file
 
-        if build_index:
-            print("Building Index!")
-            for _, i in self.word_to_index.items():
-                self.index.add_item(i, self.word_vectors[i])
-            self.index.build(50)
-            self.index.save(self.fname)
-            print("Finished!")
+        if AnnoyIndex is not None:
+            # Use Annoy if it is installed
+            self.index = AnnoyIndex(len(word_vectors[0]), metric='euclidean')
+            if build_index:
+                print("Building Annoy index...")
+                for _, i in self.word_to_index.items():
+                    self.index.add_item(i, self.word_vectors[i])
+                self.index.build(50)
+                self.index.save(self.fname)
+                print("Finished!")
+            else:
+                print("Loading Annoy index...")
+                self.load_index()
         else:
-            print("Load Index")
-            self.load_index()
+            # Fallback: no Annoy, will use a slow brute-force search in get_closest_to_vector
+            print("Warning: 'annoy' not installed, using slow in-memory search instead of AnnoyIndex.")
 
     def load_index(self):
-
-        self.index.load(self.fname)
+        if self.index is not None:
+            self.index.load(self.fname)
 
     @classmethod
     def from_embeddings_file(cls, embedding_file, build_index, index_file):
@@ -123,8 +134,14 @@ class PreTrainedEmbeddings(object):
             [str, str, ...]: words that are nearest to the given vector.
                 The words are not ordered by distance
         """
-        nn_indices = self.index.get_nns_by_vector(vector, n)
-        return [self.index_to_word[neighbor] for neighbor in nn_indices]
+        if self.index is not None:
+            nn_indices = self.index.get_nns_by_vector(vector, n)
+        else:
+            # Brute‑force search over all word vectors
+            diffs = self.word_vectors - vector
+            dists = np.einsum("ij,ij->i", diffs, diffs)
+            nn_indices = np.argsort(dists)[:n]
+        return [self.index_to_word[int(neighbor)] for neighbor in nn_indices]
 
     def closest(self, word):
         morph = pm2.MorphAnalyzer()
